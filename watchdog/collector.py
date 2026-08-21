@@ -67,29 +67,35 @@ def sample(interval=1.0):
 
 
 if __name__ == "__main__":
-    import sys
+    import sys, time
     from detector import Detector
     from hwdog import HardwareWatchdog
     from rootcause import diagnose
+    from healer import Healer
 
     cores = os.cpu_count() or 2
     armed = "--arm-hardware-reboot" in sys.argv
+    heal_live = "--heal" in sys.argv
+
     hwdog = HardwareWatchdog(armed=armed)
     hwdog.open()
-
     detector = Detector()
+    healer = Healer(dry_run=not heal_live)
+
     try:
         while True:
             rows = sample(1.0)
             rows = detector.update(rows)
             diag = diagnose(rows, cores=cores)
-            rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
+            heal_msg = healer.heal(diag, time.monotonic())
 
+            rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
             hwdog.pet()
 
             print("\033[2J\033[H", end="")
             armstate = "ARMED" if armed else "disarmed"
-            print(f"watchdog  |  hw-reboot: {armstate}  |  cores: {cores}")
+            healstate = "LIVE" if heal_live else "dry-run"
+            print(f"watchdog  |  hw-reboot: {armstate}  |  self-heal: {healstate}  |  cores: {cores}")
             print(f"{'PID':>7}  {'CPU%':>6}  {'MEM(MB)':>8}  {'!':<1}  COMM")
             for r in rows[:12]:
                 mark = "!" if r["anomaly"] else " "
@@ -104,6 +110,8 @@ if __name__ == "__main__":
                 print(f"\033[33m{diag.line()}\033[0m")
             else:
                 print("no contention detected")
+            if heal_msg:
+                print(f"\033[36m{heal_msg}\033[0m")
     except KeyboardInterrupt:
         pass
     finally:
