@@ -80,10 +80,20 @@ def sample(interval=1.0):
 
 
 if __name__ == "__main__":
+    from detector import Detector   # same folder
+
+    detector = Detector()
     while True:
         rows = sample(1.0)
-        rows.sort(key=lambda r: r["cpu_pct"], reverse=True)  # busiest first
-        print("\033[2J\033[H", end="")  # clear screen, cursor home
-        print(f"{'PID':>7}  {'CPU%':>6}  {'MEM(MB)':>8}  COMM")
-        for r in rows[:15]:  # top 15
-            print(f"{r['pid']:>7}  {r['cpu_pct']:>6}  {r['rss_mb']:>8}  {r['comm']}")
+        rows = detector.update(rows)
+        rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
+
+        print("\033[2J\033[H", end="")
+        print(f"{'PID':>7}  {'CPU%':>6}  {'MEM(MB)':>8}  {'!':<1}  COMM")
+        for r in rows[:15]:
+            mark = "!" if r["anomaly"] else " "
+            line = (f"{r['pid']:>7}  {r['cpu_pct']:>6}  {r['rss_mb']:>8}  {mark}  "
+                    f"cz={r['cpu_z']:>5}  {r['comm']}")
+            if r["anomaly"]:
+                line = f"\033[31m{line}\033[0m   <-- {r['reason']}"
+            print(line)
