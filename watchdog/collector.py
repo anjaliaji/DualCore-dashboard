@@ -80,20 +80,36 @@ def sample(interval=1.0):
 
 
 if __name__ == "__main__":
-    from detector import Detector   # same folder
+    import sys
+    from detector import Detector
+    from hwdog import HardwareWatchdog
+
+    # Hardware reboot is OFF unless you pass --arm-hardware-reboot
+    armed = "--arm-hardware-reboot" in sys.argv
+    hwdog = HardwareWatchdog(armed=armed)
+    hwdog.open()
 
     detector = Detector()
-    while True:
-        rows = sample(1.0)
-        rows = detector.update(rows)
-        rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
+    try:
+        while True:
+            rows = sample(1.0)
+            rows = detector.update(rows)
+            rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
 
-        print("\033[2J\033[H", end="")
-        print(f"{'PID':>7}  {'CPU%':>6}  {'MEM(MB)':>8}  {'!':<1}  COMM")
-        for r in rows[:15]:
-            mark = "!" if r["anomaly"] else " "
-            line = (f"{r['pid']:>7}  {r['cpu_pct']:>6}  {r['rss_mb']:>8}  {mark}  "
-                    f"cz={r['cpu_z']:>5}  {r['comm']}")
-            if r["anomaly"]:
-                line = f"\033[31m{line}\033[0m   <-- {r['reason']}"
-            print(line)
+            hwdog.pet()   # tell the hardware "I'm alive" every tick
+
+            print("\033[2J\033[H", end="")
+            armstate = "ARMED" if armed else "disarmed"
+            print(f"watchdog  |  hw-reboot: {armstate}")
+            print(f"{'PID':>7}  {'CPU%':>6}  {'MEM(MB)':>8}  {'!':<1}  COMM")
+            for r in rows[:15]:
+                mark = "!" if r["anomaly"] else " "
+                line = (f"{r['pid']:>7}  {r['cpu_pct']:>6}  {r['rss_mb']:>8}  {mark}  "
+                        f"cz={r['cpu_z']:>5}  {r['comm']}")
+                if r["anomaly"]:
+                    line = f"\033[31m{line}\033[0m   <-- {r['reason']}"
+                print(line)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        hwdog.close()   # clean disarm on Ctrl+C — no reboot
