@@ -6,15 +6,14 @@ from collector import sample
 from detector import Detector
 from hwdog import HardwareWatchdog
 from rootcause import diagnose
-from healer import Healer
+from healer_group import Healer     # Option A: process-group throttling
 
-# Shared latest-state, read by the web server, written by the loop.
 state_lock = threading.Lock()
 latest = {
     "rows": [],
     "rootcause": None,
     "heal": None,
-    "hist": {"cpu": [], "mem": []},   # rolling history for the chart
+    "hist": {"cpu": [], "mem": []},
     "meta": {"cores": os.cpu_count() or 4, "hw": "disarmed", "heal": "dry-run"},
 }
 
@@ -32,17 +31,19 @@ def run_loop(armed=False, heal_live=False):
         "heal": "LIVE" if heal_live else "dry-run",
     }
 
-    try:
-        while True:
+    while True:
+        try:
             rows = sample(1.0)
             rows = detector.update(rows)
             diag = diagnose(rows, cores=cores)
-            heal_msg = healer.heal(diag, time.monotonic())
-            rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
-            hwdog.pet()
+            heal_msg = healer.heal(diag, time.monotonic(), rows=rows)
+            print(f"[dbg] diag={'yes' if diag else 'no'} heal_msg={heal_msg!r}")
 
             total_cpu = round(sum(r["cpu_pct"] for r in rows), 1)
             total_mem = round(sum(r["rss_mb"] for r in rows), 1)
+
+            rows.sort(key=lambda r: r["cpu_pct"], reverse=True)
+            hwdog.pet()
 
             with state_lock:
                 latest["rows"] = rows[:12]
@@ -52,9 +53,14 @@ def run_loop(armed=False, heal_live=False):
                 h = latest["hist"]
                 h["cpu"].append(total_cpu)
                 h["mem"].append(total_mem)
-                h["cpu"] = h["cpu"][-60:]     # keep last 60 points
+                h["cpu"] = h["cpu"][-60:]
                 h["mem"] = h["mem"][-60:]
-    except KeyboardInterrupt:
-        pass
-    finally:
-        hwdog.close()
+        except KeyboardInterrupt:
+            break
+        except Exception as e:
+            import traceback
+            print("[loop error]", e)
+            traceback.print_exc()
+            time.sleep(1)
+
+    hwdog.close()
