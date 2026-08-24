@@ -16,6 +16,9 @@ This file explains the purpose and functionality of each Python file within the 
 - **`app.py` (Web Dashboard)**
   - **Purpose:** Serves real-timeUI
   - **Working:** Uses `FastAPI` and `uvicorn` to host a web server, and spins up `engine.run_loop` in a background thread. It opens a WebSocket endpoint (`/ws`) to stream JSON state every second to an embedded HTML/JS frontend, which reders a live CPU chart and a table of processes.
+- **`server.py` (Advanced Dashboard * Configuration API)**
+  - **Purpose:** Serves the interactive, real-time web UI and handles dynamic user configuration
+  - **Working:** Uses FastAPI and WebSockets to stream a rich JSON payload containing expanced system state, including per-core stats, temperature, watchdog status, and incident logs. It exposes a new POST endpoint (`/config/pressues/{value}`) that allows users to adjust the daemon's healing sensitivity on the fly. The embedded HTML frontend has been upgrade to a dark-mode, "Task Manager: style interfacing featuring filled area charts, a live incident log, popup toast alerts and visual watchdog countdown bars. 
 
 ## Analysis & Mitigation
 - **`rootcause.py` (Diagnostics)**
@@ -32,3 +35,8 @@ This file explains the purpose and functionality of each Python file within the 
 - **`hwdog.py` (Hardware Watchdog)**
   - **Purpose:** Prevents total system lockups by interfacing with the SoC's hardware timer. 
   - **Working:** Opens `/dev/watchdog` with write-only access to arm the hardware countdown timer. The `pet()` method writes to the file to reset the timer. If the daemon crashes and stops petting, the system automatically reboots. It safely disarms the timer (by writing 'V') upon a clean shutdown so the system doesn't reboot unnecessarily.
+
+## Hardware & Deep Metrics
+- **`sysmetrics.py` (Sensors & System Stats)
+  - **Purpose:** Gathers hardware-level diagnostics and detailed system-wide resource utilization.
+  - **Working:** It reads `/sys/class/thermal/thermal_zone0/temp` to monitor the SoC temperature and categorizes it as normal, warm, or hot to indicate potential thermal throttling. It calculats total system RAM utilization by parsing `MemTotal` and `MemAvailable` from `/proc/meminfo`. Finally, it uses a `PerCoreCpu` class to track overall and individual per-core CPU percentages by continuously sampling CPU jiffies from `/proc/stat`.
