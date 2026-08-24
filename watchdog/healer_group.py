@@ -12,7 +12,7 @@ class Healer:
     CAP_GROUP = "/sys/fs/cgroup/watchdog_throttle"
     BUSY_FLOOR = 1.0    # low, so many-worker storms (small per-process CPU) are all caught
 
-    def __init__(self, dry_run=True, cooldown_s=15):
+    def __init__(self, dry_run=True, cooldown_s=1):
         self.dry_run = dry_run
         self.cooldown_s = cooldown_s
         self._last_action = {}
@@ -96,3 +96,19 @@ class Healer:
             return f"HEALED: capped {capped} {comm} process(es) to 20% total CPU"
         except Exception as e:
             return f"heal error throttling group {comm}: {e}"
+    def cleanup_if_idle(self, diagnosis):
+        """When nothing is wrong, release any throttled processes."""
+        if diagnosis is not None:
+            return
+        try:
+            with open(f"{self.CAP_GROUP}/cgroup.procs") as f:
+                pids = f.read().split()
+        except (FileNotFoundError, OSError):
+            return
+        # move any lingering pids back to root cgroup (un-throttle)
+        for pid in pids:
+            try:
+                with open("/sys/fs/cgroup/cgroup.procs", "w") as f:
+                    f.write(pid)
+            except OSError:
+                pass
