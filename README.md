@@ -1,5 +1,5 @@
 # DualCore-dashboard
-This project consists od an automated, self-healing system monitoring daemon that is designed for Embedded Linux environments. It tracks system resources in real-time, detects anomalous process behaviour, diagnoses the root cause of the resource contention, and automatically suspends high CPU consuming processes to keep the system stable. Additionally, it features a real-time web dashboard and integrates directly with a hardware watchdog to ensure absolute system recovery in the event of a total freeze.
+This project consists of an automated, self-healing system monitoring daemon that is designed for Embedded Linux environments. It tracks system resources in real-time, detects anomalous process behaviour, diagnoses the root cause of the resource contention, and automatically suspends high CPU consuming processes to keep the system stable. Additionally, it features a real-time web dashboard and integrates directly with a hardware watchdog to ensure absolute system recovery in the event of a total freeze.
 
 ### Team Members
 - Anjali Aji (Team Creator)
