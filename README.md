@@ -19,3 +19,6 @@ This project consists of an automated, self-healing system monitoring daemon tha
 ## Operation Modes:
 - **Dry-Run vs Live Heal:** Running with `--heal` will allow the daemon to actively restart services and throttle processes. Without it, the daemon only logs what it would do.
 - **Watchdog Arming:** Run with `--arm-hardware-reboot` to arm the hardware time. If this flag is omitted, it runs in a safe simulation mode.
+
+## Implementation
+- **YouTube Demo:** [Watch the Implementation](https://www.youtube.com/watch?v=aZyEFB_7cAo)
